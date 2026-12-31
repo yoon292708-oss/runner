@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>RUNNER</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="gameRoot" class="fullscreen-root">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 좌상단 플로팅 HUD -->
+    <div class="hud-float top-left">
+      <span class="brand-tag">RUNNER</span>
+      <span id="hudSection" class="section-pill">1 · INTRO</span>
+      <span id="hudGodBadge" class="god-pill hidden">GOD</span>
+    </div>
+
+    <!-- 우상단 플로팅 HUD -->
+    <div class="hud-float top-right">
+      <div class="metric-inline"><span>SCORE</span><strong id="hudScore">0</strong></div>
+      <div class="metric-inline"><span>COMBO</span><strong id="hudCombo">0</strong></div>
+      <div id="hudHp" class="hp-pips" aria-label="체력"></div>
+      <button id="btnMute" class="mini-btn" type="button" title="음소거 (M)">🔊</button>
+      <button id="btnSettings" class="mini-btn" type="button" title="설정">⚙</button>
+      <button id="btnFullscreen" class="mini-btn" type="button" title="전체화면 (F)">⛶</button>
+    </div>
+
+    <!-- 좌하단 OVERDRIVE 게이지 -->
+    <div id="chargeBox" class="hud-float bottom-left">
+      <span class="label">OVERDRIVE</span>
+      <div class="charge-bar"><div id="hudChargeFill" class="charge-fill"></div></div>
+      <span id="hudChargeText" class="charge-text">0%</span>
+    </div>
+
+    <!-- 우하단 곡 진행률 바 -->
+    <div id="progressFloat" class="hud-float bottom-right">
+      <span id="hudTime" class="time-text">0:00 / 1:20</span>
+      <div class="progress-bar">
+        <div id="hudProgressFill" class="progress-fill"></div>
+      </div>
+    </div>
+
+    <!-- 설정 팝오버 (볼륨 · 싱크 보정) -->
+    <div id="settingsPopover" class="settings-pop hidden">
+      <label class="slider-label">
+        볼륨 <span id="volumeValue">65%</span>
+        <input id="volumeSlider" type="range" min="0" max="100" value="65" />
+      </label>
+      <label class="slider-label">
+        싱크 보정 <span id="offsetValue">+0ms</span>
+        <input id="offsetSlider" type="range" min="-150" max="150" step="5" value="0" />
+      </label>
+      <div id="audioInfoRow" class="audio-info hidden">
+        <div id="audioInfoText">음원 분석 대기 중...</div>
+        <button id="btnApplyAnalysis" class="mini-btn" type="button">분석 BPM 적용</button>
+      </div>
+    </div>
+
+    <!-- 타이틀 오버레이 -->
+    <section id="overlayTitle" class="overlay">
+      <div class="panel">
+        <div class="eyebrow">MAIN STAGE · 리듬 회피 게임</div>
+        <h1 class="title">RUN<span>NER</span></h1>
+        <p class="subtitle">전체화면 5×5 정사각형 안에서 음악 박자에 맞춰 1칸씩 움직이며 피하세요</p>
+
+        <div id="trackList" class="track-list"></div>
+
+        <button id="btnStart" class="cta-btn" type="button">PLAY · 시작하기</button>
+        <p id="launchNotice" class="launch-notice hidden"></p>
+
+        <div class="controls-grid">
+          <span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> 1칸 이동</span>
+          <span><kbd>Space</kbd> / <kbd>Shift</kbd> 비트 대시</span>
+          <span><kbd>E</kbd> / <kbd>우클릭</kbd> 처형 반격(100%)</span>
+          <span><kbd>F</kbd> 모니터 전체화면</span>
+          <span><kbd>R</kbd> 즉시 재시작</span>
+          <span><kbd>1</kbd>~<kbd>6</kbd> 구간 점프</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 일시정지 오버레이 -->
+    <section id="overlayPause" class="overlay hidden">
+      <div class="panel compact">
+        <h2>PAUSED</h2>
+        <div class="btn-row">
+          <button id="btnResume" class="cta-btn" type="button">계속하기</button>
+          <button id="btnRestartPause" class="ghost-btn" type="button">다시 시작</button>
+          <button id="btnToTitle" class="ghost-btn" type="button">타이틀</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 게임오버 / 스테이지 클리어 오버레이 -->
+    <section id="overlayGameOver" class="overlay hidden">
+      <div class="panel compact">
+        <div id="endEyebrow" class="eyebrow">OUT OF BEAT</div>
+        <h2 id="endTitle" class="gameover-title">GAME OVER</h2>
+        <div id="endRankBadge" class="rank-badge hidden">S</div>
+        <div class="result-grid">
+          <div><span>SCORE</span><strong id="finalScore">0</strong></div>
+          <div><span>BEST</span><strong id="finalBest">0</strong></div>
+          <div><span>PROGRESS</span><strong id="finalProgress">0%</strong></div>
+          <div><span>MAX COMBO</span><strong id="finalCombo">0</strong></div>
+          <div><span>GRAZE</span><strong id="finalGraze">0</strong></div>
+          <div><span>PERFECT</span><strong id="finalPerfect">0</strong></div>
+        </div>
+        <div class="btn-row">
+          <button id="btnRestartOver" class="cta-btn" type="button">R / Space · 다시 도전</button>
+          <button id="btnTitleFromOver" class="ghost-btn" type="button">타이틀 · 곡 선택</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      var notice = document.getElementById('launchNotice');
+      if (window.location.protocol === 'file:' && notice) {
+        notice.textContent = '⚠ index.html을 직접 열면 브라우저 보안 정책으로 게임 스크립트가 차단됩니다. d:\\Antigravity\\BEAT_BOX_실행.bat 파일을 더블클릭해 실행해 주세요!';
+        notice.classList.remove('hidden');
+      }
+      window.addEventListener('error', function (ev) {
+        if (!notice) return;
+        notice.textContent = '⚠ 실행 오류: ' + (ev.message || '알 수 없는 오류');
+        notice.classList.remove('hidden');
+      });
+    })();
+  </script>
+  <script type="module" src="./src/game.js"></script>
+</body>
+</html>
